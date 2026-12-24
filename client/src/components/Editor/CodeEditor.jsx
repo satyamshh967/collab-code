@@ -7,66 +7,45 @@ import { useRoom } from '../../hooks/useRoom';
 import { EDITOR_OPTIONS } from '../../utils/constants';
 import { getOrCreateUsername, DEFAULT_EDITOR_SETTINGS } from '../../utils/storage';
 
-// Same palette as globals.css; Monaco only takes hex values
-const defineThemes = (monaco) => {
-  monaco.editor.defineTheme('score-light', {
-    base: 'vs',
-    inherit: true,
-    rules: [
-      { token: 'comment', foreground: '66665e', fontStyle: 'italic' },
-      { token: 'keyword', foreground: '1f4fc4' },
-      { token: 'string', foreground: '1a7041' },
-      { token: 'number', foreground: 'a83f08' },
-      { token: 'type', foreground: '7a3a96' }
-    ],
-    colors: {
-      'editor.background': '#ffffff',
-      'editor.foreground': '#17160f',
-      'editor.lineHighlightBackground': '#f5f5f3',
-      'editor.selectionBackground': '#ffe58f',
-      'editorLineNumber.foreground': '#7a7a71',
-      'editorLineNumber.activeForeground': '#17160f',
-      'editorCursor.foreground': '#17160f'
-    }
-  });
-  monaco.editor.defineTheme('score-dark', {
+// Same palette as globals.css; Monaco only takes hex values. Only literals get colour,
+// so nothing in the code competes with people's cursors.
+const defineTheme = (monaco) => {
+  monaco.editor.defineTheme('sleeve', {
     base: 'vs-dark',
-    inherit: true,
+    inherit: false,
     rules: [
-      { token: 'comment', foreground: 'a19e90', fontStyle: 'italic' },
-      { token: 'keyword', foreground: '93b2ff' },
-      { token: 'string', foreground: '74cd9b' },
-      { token: 'number', foreground: 'ffab7a' },
-      { token: 'type', foreground: 'd6a8ee' }
+      { token: '', foreground: 'cfcfcf', background: '0b0b0b' },
+      { token: 'comment', foreground: '969696' },
+      { token: 'keyword', foreground: 'ffffff', fontStyle: 'bold' },
+      { token: 'string', foreground: 'ffd23f' },
+      { token: 'number', foreground: 'ffd23f' }
     ],
     colors: {
-      'editor.background': '#191813',
-      'editor.foreground': '#f2f0e7',
-      'editor.lineHighlightBackground': '#211f19',
-      'editor.selectionBackground': '#5c4f1b',
-      'editorLineNumber.foreground': '#8c897b',
-      'editorLineNumber.activeForeground': '#f2f0e7',
-      'editorCursor.foreground': '#ffd23e'
+      'editor.background': '#0b0b0b',
+      'editor.foreground': '#cfcfcf',
+      'editor.lineHighlightBackground': '#181818',
+      'editor.lineHighlightBorder': '#181818',
+      'editor.selectionBackground': '#4a4a4a',
+      'editorLineNumber.foreground': '#8a8a8a',
+      'editorLineNumber.activeForeground': '#f4f4f4',
+      'editorCursor.foreground': '#ffffff',
+      'editorBracketHighlight.foreground1': '#cfcfcf',
+      'editorBracketHighlight.foreground2': '#cfcfcf',
+      'editorBracketHighlight.foreground3': '#cfcfcf',
+      'editorWidget.background': '#181818',
+      'editorWidget.border': '#8a8a8a',
+      'focusBorder': '#f4f4f4'
     }
   });
 };
 
-const darkMode = window.matchMedia('(prefers-color-scheme: dark)');
-
 const CodeEditor = ({ settings = DEFAULT_EDITOR_SETTINGS }) => {
-  const { roomId, language, currentUser, registerCodeGetter, setSyncStatus, setEditor } = useRoom();
+  const { roomId, language, currentUser, registerCodeGetter, setSyncStatus, setAwareness, setEditor } = useRoom();
   const editorRef = useRef(null);
   const monacoRef = useRef(null);
   const providerRef = useRef(null);
   const [isEditorReady, setIsEditorReady] = useState(false);
   const [hasSynced, setHasSynced] = useState(false);
-  const [isDark, setIsDark] = useState(darkMode.matches);
-
-  useEffect(() => {
-    const onChange = (e) => setIsDark(e.matches);
-    darkMode.addEventListener('change', onChange);
-    return () => darkMode.removeEventListener('change', onChange);
-  }, []);
 
   // Context callbacks are stable, but keep refs so the Yjs effect below only
   // re-runs when the room (not a callback identity) changes.
@@ -101,9 +80,11 @@ const CodeEditor = ({ settings = DEFAULT_EDITOR_SETTINGS }) => {
     const wsUrl = `${serverHttpUrl.replace(/^http/, 'ws')}/yjs`;
     const provider = new WebsocketProvider(wsUrl, roomId, ydoc, { connect: true });
     providerRef.current = provider;
+    setAwareness(provider.awareness);
     const yText = ydoc.getText('monaco');
 
     provider.awareness.setLocalStateField('user', {
+      id: currentUserRef.current?.id,
       name: currentUserRef.current?.username || getOrCreateUsername(),
       color: currentUserRef.current?.color || '#38bdf8'
     });
@@ -114,7 +95,8 @@ const CodeEditor = ({ settings = DEFAULT_EDITOR_SETTINGS }) => {
     // into React state per keystroke, so typing never re-renders the app.
     register(() => yText.toString());
 
-    const onStatus = ({ status }) => reportStatus(status);
+    // An open socket is not a loaded document: onSync reports 'connected' once the text is here
+    const onStatus = ({ status }) => reportStatus(status === 'connected' && !provider.synced ? 'connecting' : status);
     const onSync = (isSynced) => {
       if (isSynced) {
         setHasSynced(true);
@@ -133,14 +115,16 @@ const CodeEditor = ({ settings = DEFAULT_EDITOR_SETTINGS }) => {
       provider.destroy();
       ydoc.destroy();
       providerRef.current = null;
+      setAwareness(null);
       reportStatus('disconnected');
     };
-  }, [isEditorReady, roomId]);
+  }, [isEditorReady, roomId, setAwareness]);
 
   // 2. Keep our presence (name/color) current without recreating the doc
   useEffect(() => {
     if (!providerRef.current || !currentUser) return;
     providerRef.current.awareness.setLocalStateField('user', {
+      id: currentUser.id,
       name: currentUser.username,
       color: currentUser.color || '#38bdf8'
     });
@@ -166,8 +150,8 @@ const CodeEditor = ({ settings = DEFAULT_EDITOR_SETTINGS }) => {
       <Editor
         height="100%"
         defaultLanguage={language}
-        theme={isDark ? 'score-dark' : 'score-light'}
-        beforeMount={defineThemes}
+        theme="sleeve"
+        beforeMount={defineTheme}
         defaultValue=""
         onMount={handleEditorDidMount}
         options={options}

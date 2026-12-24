@@ -1,12 +1,12 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Play, Copy, Trash2, ChevronDown, ChevronUp, Check } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Copy, Trash2, ChevronDown, ChevronUp, Check } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useRoom } from '../../hooks/useRoom';
 import { LANGUAGES, RUNNABLE_LANGUAGES } from '../../utils/constants';
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
-const STATUS_TONE = { queued: 'info', running: 'info', completed: 'ok', failed: 'bad' };
+const STATUS_TONE = { queued: 'busy', running: 'busy', completed: '', failed: 'bad' };
 
 const RunStatus = ({ status, exitCode, executionTime, elapsed }) => {
   if (status === 'idle') return null;
@@ -15,15 +15,14 @@ const RunStatus = ({ status, exitCode, executionTime, elapsed }) => {
     <span className={`status ${STATUS_TONE[status]}`}>
       {running
         ? <>{status === 'queued' ? 'Queued' : 'Running'} {elapsed} s</>
-        : <><i className="barline" />Exit {exitCode ?? (status === 'failed' ? 1 : 0)}{executionTime ? `, ${executionTime} ms` : ''}</>}
+        : `${status === 'completed' ? 'Finished' : `Exit ${exitCode ?? 1}`}${executionTime ? ` in ${executionTime} ms` : ''}`}
     </span>
   );
 };
 
-const OutputPanel = ({ height = 260, collapsed = false, onToggleCollapse }) => {
-  const { roomId, language, executionState, runCode, clearExecutionOutput } = useRoom();
+const OutputPanel = ({ height = 200, collapsed = false, onToggleCollapse, stdin, onStdinChange }) => {
+  const { language, executionState, clearExecutionOutput } = useRoom();
   const [tab, setTab] = useState('output');
-  const [stdin, setStdin] = useState('');
   const [copied, setCopied] = useState(false);
   const [elapsed, setElapsed] = useState('0.0');
   const terminalRef = useRef(null);
@@ -32,9 +31,6 @@ const OutputPanel = ({ height = 260, collapsed = false, onToggleCollapse }) => {
   const isRunning = status === 'queued' || status === 'running';
   const canRun = RUNNABLE_LANGUAGES.has(language);
   const languageName = LANGUAGES.find((l) => l.id === language)?.name || language;
-
-  // Program input is per room
-  useEffect(() => { setStdin(''); }, [roomId]);
 
   // Live stopwatch while a run is in flight
   useEffect(() => {
@@ -53,29 +49,6 @@ const OutputPanel = ({ height = 260, collapsed = false, onToggleCollapse }) => {
     const el = terminalRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [output, error, tab]);
-
-  const handleRun = useCallback(() => {
-    if (!canRun) {
-      toast.error(`Running ${languageName} isn't supported yet. Try JavaScript, Python or Java.`);
-      return;
-    }
-    if (collapsed) onToggleCollapse?.();
-    runCode(language, stdin);
-  }, [canRun, languageName, runCode, language, stdin, collapsed, onToggleCollapse]);
-
-  // Ctrl/Cmd+Enter runs from anywhere. Capture phase so it fires before
-  // Monaco, which otherwise consumes Ctrl+Enter ("insert line below").
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-        e.preventDefault();
-        e.stopPropagation();
-        if (!isRunning) handleRun();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown, true);
-    return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [isRunning, handleRun]);
 
   const handleCopyOutput = async () => {
     const text = [output, error].filter(Boolean).join('\n');
@@ -109,7 +82,7 @@ const OutputPanel = ({ height = 260, collapsed = false, onToggleCollapse }) => {
             Input{stdin && ' (set)'}
           </button>
           <RunStatus status={status} exitCode={exitCode} executionTime={executionTime} elapsed={elapsed} />
-          {runBy && status !== 'idle' && !isOwnRun && <span className="muted truncate hide-mobile">run by {runBy}</span>}
+          {runBy && status !== 'idle' && !isOwnRun && <span className="muted truncate hide-mobile">Run by {runBy}</span>}
         </div>
 
         <div className="group">
@@ -120,15 +93,6 @@ const OutputPanel = ({ height = 260, collapsed = false, onToggleCollapse }) => {
           )}
           <button className="icon-btn hide-mobile" onClick={clearExecutionOutput} title="Clear output" disabled={!hasOutput && status === 'idle'}>
             <Trash2 size={16} />
-          </button>
-          <button
-            className="btn small run"
-            onClick={handleRun}
-            disabled={isRunning || !canRun}
-            title={canRun ? `Run code (${isMac ? '⌘' : 'Ctrl'}+Enter)` : `Running ${languageName} isn't supported yet (JavaScript, Python and Java can run)`}
-          >
-            {isRunning ? <span className="spinner" /> : <Play size={14} fill="currentColor" />}
-            {isRunning ? 'Running' : 'Run'}
           </button>
         </div>
       </div>
@@ -146,7 +110,7 @@ const OutputPanel = ({ height = 260, collapsed = false, onToggleCollapse }) => {
             <p className="hint">The program finished and printed nothing.</p>
           ) : canRun ? (
             <p className="hint">
-              Press <kbd>{isMac ? '⌘' : 'Ctrl'}</kbd> <kbd>Enter</kbd> to run this {languageName} file. Everyone in the room sees the result.
+              Press Run or <kbd>{isMac ? '⌘' : 'Ctrl'}</kbd> <kbd>Enter</kbd> to run this {languageName} file. Everyone in the room sees the result.
               <br />If it reads input, type that in the <button className="link-btn" onClick={() => setTab('input')}>Input tab</button> first.
             </p>
           ) : (
@@ -159,7 +123,7 @@ const OutputPanel = ({ height = 260, collapsed = false, onToggleCollapse }) => {
         <textarea
           className="stdin-input"
           value={stdin}
-          onChange={(e) => setStdin(e.target.value)}
+          onChange={(e) => onStdinChange(e.target.value)}
           placeholder={'Your program reads this as standard input when you press Run.\nPut one value per line.'}
           spellCheck={false}
           aria-label="Program input (stdin)"

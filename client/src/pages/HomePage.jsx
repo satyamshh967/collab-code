@@ -2,11 +2,13 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { Dices, RefreshCw, X } from 'lucide-react';
 import Brand from '../components/Layout/Brand';
+import { ActivityLine } from '../components/Layout/Activity';
 import CreateRoom from '../components/Room/CreateRoom';
 import JoinRoom from '../components/Room/JoinRoom';
 import { api } from '../services/api';
 import { LANGUAGES } from '../utils/constants';
 import { generateUsername } from '../utils/helpers';
+import { SAMPLES, nextLevel, toPoints } from '../utils/activity';
 import { getRecentRooms, forgetRoom, getUsername, setUsername as saveUsername } from '../utils/storage';
 
 const timeAgo = (ts) => {
@@ -21,10 +23,19 @@ const timeAgo = (ts) => {
 
 const languageName = (id) => LANGUAGES.find((l) => l.id === id)?.name || id;
 
+// Made-up typing for the example picture: bursts between these samples
+const typing = (...bursts) => {
+  let level = 0;
+  return toPoints(Array.from({ length: SAMPLES + 1 }, (_, i) => {
+    level = nextLevel(level, bursts.some(([from, to]) => i >= from && i < to) ? ((i * i * i) % 101) % 4 : 0);
+    return level;
+  }));
+};
+
 const EXAMPLE = [
-  { name: 'Asha', color: '#3b82f6', code: 'const queue = [start];' },
-  { name: 'Ben', color: '#ef4444', code: 'while (queue.length) {' },
-  { name: 'Chen', color: '#10b981', code: '  visit(queue.shift());' }
+  { name: 'Asha', color: '#f59e0b', points: typing([18, 62], [150, 176]) },
+  { name: 'Ben', color: '#ef4444', points: typing([70, 128], [206, 222]) },
+  { name: 'Chen', color: '#3b82f6', points: typing([40, 52], [112, 190]) }
 ];
 
 const RoomRow = ({ room, details, children }) => (
@@ -85,16 +96,11 @@ const HomePage = () => {
         <Brand />
         <h1>Write code together in one file.</h1>
         <p>Make a room and send the link. Everyone types at once, and when someone runs the code, the whole room sees the result.</p>
-        <figure className="example">
-          <ol className="system">
-            {EXAMPLE.map(({ name, color, code }) => (
-              <li key={name}>
-                <span className="name">{name}<i className="part-line" style={{ background: color }} /></span>
-                <code>{code}<i className="caret" style={{ background: color }} /></code>
-              </li>
-            ))}
-          </ol>
-          <figcaption>Example: three people, each on their own line of the same file.</figcaption>
+        <figure className="activity">
+          <ul>
+            {EXAMPLE.map((person) => <ActivityLine key={person.name} {...person} />)}
+          </ul>
+          <figcaption>Example: each person's line rises while they type.</figcaption>
         </figure>
       </header>
 

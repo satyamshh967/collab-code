@@ -2,12 +2,13 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Check, Copy, SmilePlus, Settings2, Download, PanelRightClose, PanelRightOpen,
-  LogOut, Minus, Plus
+  LogOut, Minus, Plus, Play, UserPlus
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useRoom } from '../../hooks/useRoom';
 import { useSocket } from '../../hooks/useSocket';
 import { usePopover } from '../../hooks/usePopover';
+import { LANGUAGES, RUNNABLE_LANGUAGES } from '../../utils/constants';
 import LanguageSelector from '../Editor/LanguageSelector';
 import Brand from './Brand';
 
@@ -16,6 +17,8 @@ const QUICK_REACTIONS = ['🔥', '🚀', '🎉', '❤️', '👏', '🧠', '💡
 const FILE_EXTENSIONS = {
   javascript: 'js', typescript: 'ts', python: 'py', java: 'java', cpp: 'cpp', go: 'go', rust: 'rs'
 };
+
+const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
 const copyText = async (text) => {
   try {
@@ -26,37 +29,13 @@ const copyText = async (text) => {
   }
 };
 
-/** Everyone in the room, joined by one bracket. The bracket breaks while the connection is down. */
-const Parts = ({ users, currentUser, onOpenPeople }) => {
-  const { isConnected } = useSocket();
-  const { syncStatus } = useRoom();
-  const problem = !isConnected ? 'Reconnecting' : syncStatus !== 'connected' ? 'Syncing' : null;
-  const shown = users.slice(0, 3);
-
-  return (
-    <>
-      <button
-        className={`parts system hide-mobile ${problem ? 'broken' : ''}`}
-        onClick={onOpenPeople}
-        title="Show people in this room"
-        aria-label={`${users.length} ${users.length === 1 ? 'person' : 'people'} in this room`}
-      >
-        {shown.map((u) => (
-          <span key={u.id} className="truncate">
-            {u.id === currentUser?.id ? 'You' : u.username}
-            <i className="part-line" style={{ background: u.color }} />
-          </span>
-        ))}
-        {users.length > shown.length && <span>+{users.length - shown.length}</span>}
-      </button>
-      {problem && <span className="status" role="status"><span className="spinner" />{problem}</span>}
-    </>
-  );
-};
-
-const Header = ({ onOpenPeople, sidebarOpen, onToggleSidebar, editorSettings, onEditorSettingsChange, onShowShortcuts }) => {
+const Header = ({ onRun, sidebarOpen, onToggleSidebar, editorSettings, onEditorSettingsChange, onShowShortcuts }) => {
   const navigate = useNavigate();
-  const { roomId, roomInfo, users, currentUser, language, leaveRoom, sendReaction, getCurrentCode } = useRoom();
+  const { roomId, roomInfo, language, leaveRoom, sendReaction, getCurrentCode, syncStatus, executionState } = useRoom();
+  const { isConnected } = useSocket();
+  const problem = !isConnected ? 'Reconnecting' : syncStatus !== 'connected' ? 'Syncing' : null;
+  const isRunning = executionState.status === 'queued' || executionState.status === 'running';
+  const canRun = RUNNABLE_LANGUAGES.has(language);
   const [copiedLink, setCopiedLink] = useState(false);
   const reactions = usePopover();
   const settings = usePopover();
@@ -102,18 +81,16 @@ const Header = ({ onOpenPeople, sidebarOpen, onToggleSidebar, editorSettings, on
   return (
     <header className="room-header">
       <div className="group identity">
-        <Brand iconOnly />
+        <Brand />
         <div className="room-title">
           <strong className="truncate" title={roomInfo?.name}>{roomInfo?.name || 'Joining room...'}</strong>
           <button onClick={copyRoomId} title="Copy room code">{roomId} <Copy size={12} /></button>
         </div>
-        <Parts users={users} currentUser={currentUser} onOpenPeople={onOpenPeople} />
+        {problem && <span className="status warn" role="status"><span className="spinner" />{problem}</span>}
       </div>
 
       <div className="group actions">
-        <LanguageSelector />
-
-        <div className="popover-anchor" ref={reactions.ref}>
+        <div className="popover-anchor hide-mobile" ref={reactions.ref}>
           <button className="icon-btn" onClick={reactions.toggle} title="Send a reaction everyone sees" aria-haspopup="true" aria-expanded={reactions.open}>
             <SmilePlus size={18} />
           </button>
@@ -163,9 +140,20 @@ const Header = ({ onOpenPeople, sidebarOpen, onToggleSidebar, editorSettings, on
         <button className="icon-btn" onClick={handleLeave} title="Leave room">
           <LogOut size={18} />
         </button>
-        <button className="btn small primary" onClick={copyInviteLink} title="Copy invite link">
-          {copiedLink ? <Check size={14} /> : <Copy size={14} />}
-          {copiedLink ? 'Copied' : 'Invite'}
+        <LanguageSelector />
+        <button className="btn" onClick={copyInviteLink} title="Copy invite link" aria-label="Invite">
+          {copiedLink ? <Check size={16} /> : <UserPlus size={16} />}
+          <span className="hide-mobile">{copiedLink ? 'Copied' : 'Invite'}</span>
+        </button>
+        <button
+          className="btn primary"
+          aria-label="Run"
+          onClick={onRun}
+          disabled={isRunning || !canRun}
+          title={canRun ? `Run code (${isMac ? '⌘' : 'Ctrl'}+Enter)` : `Running ${LANGUAGES.find((l) => l.id === language)?.name || language} isn't supported yet (JavaScript, Python and Java can run)`}
+        >
+          {isRunning ? <span className="spinner" /> : <Play size={14} fill="currentColor" />}
+          <span>Run</span>
         </button>
       </div>
     </header>

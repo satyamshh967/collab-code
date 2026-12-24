@@ -19,17 +19,15 @@ const UsersList = () => {
 
   return (
     <div className="panel-scroll" style={{ height: '100%' }}>
-      <ul className="people system">
+      <ul className="people">
         {users.map((user) => (
           <li key={user.id}>
-            <div>
-              <strong className="truncate">{user.username}</strong>
-              <span className="muted">{[user.id === currentUser?.id && 'you', user.isOwner && 'host'].filter(Boolean).join(', ')}</span>
-              <button className="icon-btn" onClick={() => handleCopyUsername(user.username)} title="Copy name" aria-label={`Copy ${user.username}`}>
-                <Copy size={14} />
-              </button>
-            </div>
-            <i className="part-line" style={{ background: user.color }} />
+            <i className="swatch" style={{ background: user.color }} />
+            <strong className="truncate">{user.username}</strong>
+            <span className="muted">{[user.id === currentUser?.id && 'you', user.isOwner && 'host'].filter(Boolean).join(', ')}</span>
+            <button className="icon-btn" onClick={() => handleCopyUsername(user.username)} title="Copy name" aria-label={`Copy ${user.username}`}>
+              <Copy size={14} />
+            </button>
           </li>
         ))}
       </ul>

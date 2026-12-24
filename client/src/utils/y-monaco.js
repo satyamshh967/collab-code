@@ -87,6 +87,7 @@ export class MonacoBinding {
     this._savedSelections = new Map();
     this._decorations = new Map();
     this._editorDisposables = [];
+    this._edits = 0;
 
     // Preserve local selection across incoming remote transactions
     this._beforeTransaction = () => {
@@ -162,7 +163,6 @@ export class MonacoBinding {
             style.textContent = `
               .yRemoteSelection-${clientID} {
                 background-color: ${color}33 !important;
-                border-radius: 2px !important;
               }
               .yRemoteSelectionHead-${clientID} {
                 position: absolute !important;
@@ -180,16 +180,14 @@ export class MonacoBinding {
                 left: -2px !important;
                 background-color: ${color} !important;
                 color: #000000 !important;
-                font-size: 11px !important;
-                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+                font-size: 12px !important;
+                font-family: var(--sans) !important;
                 font-weight: 600 !important;
                 padding: 1px 6px !important;
-                border-radius: 3px 3px 3px 0 !important;
                 white-space: nowrap !important;
                 pointer-events: none !important;
                 z-index: 100 !important;
                 line-height: 1.2 !important;
-                box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4) !important;
               }
             `;
 
@@ -295,6 +293,7 @@ export class MonacoBinding {
     // Capture local typing into Yjs CRDT
     this._monacoChangeHandler = monacoModel.onDidChangeContent((event) => {
       this.mux(() => {
+        this._edits += 1;
         this.doc.transact(() => {
           event.changes.sort((a, b) => b.rangeOffset - a.rangeOffset).forEach((change) => {
             ytext.delete(change.rangeOffset, change.rangeLength);
@@ -333,7 +332,8 @@ export class MonacoBinding {
 
             awareness.setLocalStateField('selection', {
               anchor: Y.createRelativePositionFromTypeIndex(ytext, anchor),
-              head: Y.createRelativePositionFromTypeIndex(ytext, head)
+              head: Y.createRelativePositionFromTypeIndex(ytext, head),
+              edits: this._edits
             });
           }
         });

@@ -37,9 +37,9 @@ const StatusBar = ({ unreadMessages, onOpenChat, onOpenPeople, onShowShortcuts }
 
   let runSummary = null;
   if (status === 'queued' || status === 'running') {
-    runSummary = <span className="info">{runBy ? `${runBy} is running code...` : 'Running...'}</span>;
+    runSummary = <span>{runBy ? `${runBy} is running code...` : 'Running...'}</span>;
   } else if (status === 'completed') {
-    runSummary = <span className="ok">Last run finished in {executionTime} ms</span>;
+    runSummary = <span>Last run finished in {executionTime} ms</span>;
   } else if (status === 'failed') {
     runSummary = <span className="bad">Last run failed</span>;
   }
@@ -55,7 +55,7 @@ const StatusBar = ({ unreadMessages, onOpenChat, onOpenPeople, onShowShortcuts }
         </button>
         <button onClick={onOpenChat} title="Open chat (Ctrl+Shift+M)">
           <MessageSquare size={14} />
-          {unreadMessages > 0 ? <strong className="info">{unreadMessages} new</strong> : 'Chat'}
+          {unreadMessages > 0 ? <strong className="warn">{unreadMessages} new</strong> : 'Chat'}
         </button>
         <span className="hide-mobile">{runSummary}</span>
       </div>

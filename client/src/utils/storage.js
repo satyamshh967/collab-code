@@ -71,7 +71,7 @@ export const getEditorSettings = () => ({ ...DEFAULT_EDITOR_SETTINGS, ...readJso
 export const saveEditorSettings = (settings) => write(EDITOR_SETTINGS_KEY, JSON.stringify(settings));
 
 // On narrow screens the sidebar covers the editor, so it starts closed there
-export const DEFAULT_LAYOUT = { sidebarOpen: window.innerWidth > 900, outputHeight: 260 };
+export const DEFAULT_LAYOUT = { sidebarOpen: window.innerWidth > 900, outputHeight: 200 };
 
 export const getLayout = () => ({ ...DEFAULT_LAYOUT, ...readJson(LAYOUT_KEY, {}) });
 

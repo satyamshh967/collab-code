@@ -32,7 +32,9 @@ function App() {
           containerStyle={{ bottom: 40 }}
           toastOptions={{
             duration: 3000,
-            style: { background: 'var(--page)', color: 'var(--ink)', border: '1px solid var(--line)', boxShadow: 'var(--shadow)' }
+            style: { background: 'var(--raised)', color: 'var(--ink)', border: '1px solid var(--control-line)', borderRadius: 0, padding: '6px 12px', boxShadow: 'var(--shadow)' },
+            success: { iconTheme: { primary: 'var(--ink)', secondary: 'var(--raised)' } },
+            error: { iconTheme: { primary: 'var(--red)', secondary: 'var(--raised)' } }
           }}
         />
       </RoomProvider>

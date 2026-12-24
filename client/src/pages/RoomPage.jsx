@@ -9,6 +9,7 @@ import ChatPanel from '../components/Chat/ChatPanel';
 import UsersList from '../components/Sidebar/UsersList';
 import SnapshotPanel from '../components/Sidebar/SnapshotPanel';
 import Header from '../components/Layout/Header';
+import Activity from '../components/Layout/Activity';
 import StatusBar from '../components/Layout/StatusBar';
 import InterviewBanner from '../components/Layout/InterviewBanner';
 import ShortcutsModal from '../components/Layout/ShortcutsModal';
@@ -16,6 +17,7 @@ import {
   ROOM_ID_PATTERN, getOrCreateUsername, rememberRoom,
   getEditorSettings, saveEditorSettings, getLayout, saveLayout
 } from '../utils/storage';
+import { LANGUAGES, RUNNABLE_LANGUAGES } from '../utils/constants';
 
 const MIN_OUTPUT_HEIGHT = 40;   // collapsed: toolbar only
 const MIN_EDITOR_HEIGHT = 140;
@@ -25,7 +27,7 @@ const RoomPage = () => {
   const navigate = useNavigate();
   const {
     joinRoom, leaveRoom, isInterviewRoom, users, chatMessages, snapshots,
-    roomInfo, saveSnapshot
+    roomInfo, saveSnapshot, language, executionState, runCode
   } = useRoom();
   const { isConnected } = useSocket();
 
@@ -34,6 +36,7 @@ const RoomPage = () => {
   const [editorSettings, setEditorSettings] = useState(getEditorSettings);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+  const [stdin, setStdin] = useState('');
   const mainRef = useRef(null);
 
   const isValidRoom = ROOM_ID_PATTERN.test(roomId || '');
@@ -105,8 +108,23 @@ const RoomPage = () => {
   }, [updateLayout]);
 
   const toggleOutput = useCallback(() => {
-    updateLayout({ outputHeight: layout.outputHeight <= MIN_OUTPUT_HEIGHT ? 260 : MIN_OUTPUT_HEIGHT });
+    updateLayout({ outputHeight: layout.outputHeight <= MIN_OUTPUT_HEIGHT ? 200 : MIN_OUTPUT_HEIGHT });
   }, [layout.outputHeight, updateLayout]);
+
+  // Program input is per room
+  useEffect(() => { setStdin(''); }, [roomId]);
+
+  const isRunning = executionState.status === 'queued' || executionState.status === 'running';
+  const run = useCallback(() => {
+    if (isRunning) return;
+    if (!RUNNABLE_LANGUAGES.has(language)) {
+      const name = LANGUAGES.find((l) => l.id === language)?.name || language;
+      toast.error(`Running ${name} isn't supported yet. Try JavaScript, Python or Java.`);
+      return;
+    }
+    if (layout.outputHeight <= MIN_OUTPUT_HEIGHT) toggleOutput();
+    runCode(language, stdin);
+  }, [isRunning, language, layout.outputHeight, toggleOutput, runCode, stdin]);
 
   // ---- Drag to resize the output panel -------------------------------------
   const startResize = (e) => {
@@ -132,14 +150,18 @@ const RoomPage = () => {
     window.addEventListener('pointerup', onUp);
   };
 
-  // ---- Global shortcuts (Ctrl+Enter to run lives in OutputPanel) -----------
+  // ---- Global shortcuts ----------------------------------------------------
   useEffect(() => {
     const onKeyDown = (e) => {
       const mod = e.ctrlKey || e.metaKey;
       const key = e.key.toLowerCase();
       const typingInField = ['INPUT', 'TEXTAREA'].includes(e.target?.tagName);
 
-      if (mod && key === 's') {
+      if (mod && key === 'enter') {
+        e.preventDefault();
+        e.stopPropagation();
+        run();
+      } else if (mod && key === 's') {
         e.preventDefault();
         e.stopPropagation();
         const label = `Checkpoint ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
@@ -165,7 +187,7 @@ const RoomPage = () => {
     // Capture phase so these win over Monaco's own bindings
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [saveSnapshot, toggleSidebar, toggleOutput, openTab]);
+  }, [run, saveSnapshot, toggleSidebar, toggleOutput, openTab]);
 
   if (!isValidRoom) return null;
 
@@ -178,13 +200,14 @@ const RoomPage = () => {
   return (
     <div className="workspace">
       <Header
-        onOpenPeople={() => openTab('users')}
+        onRun={run}
         sidebarOpen={layout.sidebarOpen}
         onToggleSidebar={toggleSidebar}
         editorSettings={editorSettings}
         onEditorSettingsChange={updateEditorSettings}
         onShowShortcuts={() => setShowShortcuts(true)}
       />
+      <Activity onOpenPeople={() => openTab('users')} />
       {isInterviewRoom && <InterviewBanner />}
 
       <div className="workspace-body">
@@ -205,6 +228,8 @@ const RoomPage = () => {
             height={layout.outputHeight}
             collapsed={layout.outputHeight <= MIN_OUTPUT_HEIGHT}
             onToggleCollapse={toggleOutput}
+            stdin={stdin}
+            onStdinChange={setStdin}
           />
         </div>
 

@@ -30,6 +30,7 @@ export const RoomProvider = ({ children }) => {
   const [interview, setInterview] = useState(null);
   const [currentUser, setCurrentUser] = useState(null);
   const [syncStatus, setSyncStatus] = useState('connecting'); // Yjs: 'connecting' | 'connected' | 'disconnected'
+  const [awareness, setAwareness] = useState(null); // Yjs presence, for the activity lines
   const [editor, setEditor] = useState(null); // Monaco instance, for status bar / toolbar actions
   const [executionState, setExecutionState] = useState(IDLE_EXECUTION);
 
@@ -301,15 +302,15 @@ export const RoomProvider = ({ children }) => {
   // Memoized so consumers only re-render when something they read changes
   const value = useMemo(() => ({
     roomId, roomInfo, users, language, chatMessages, snapshots,
-    isInterviewRoom, interview, currentUser, syncStatus, editor,
+    isInterviewRoom, interview, currentUser, syncStatus, awareness, editor,
     executionState,
     joinRoom, leaveRoom, sendMessage, sendReaction, changeLanguage,
     saveSnapshot, restoreSnapshot, endInterview, extendInterview,
     runCode, clearExecutionOutput, registerCodeGetter, getCurrentCode,
-    setSyncStatus, setEditor
+    setSyncStatus, setAwareness, setEditor
   }), [
     roomId, roomInfo, users, language, chatMessages, snapshots,
-    isInterviewRoom, interview, currentUser, syncStatus, editor,
+    isInterviewRoom, interview, currentUser, syncStatus, awareness, editor,
     executionState,
     joinRoom, leaveRoom, sendMessage, sendReaction, changeLanguage,
     saveSnapshot, restoreSnapshot, endInterview, extendInterview,
