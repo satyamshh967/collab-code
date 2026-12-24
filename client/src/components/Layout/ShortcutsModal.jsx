@@ -17,31 +17,37 @@ const SHORTCUTS = [
 ];
 
 const ShortcutsModal = ({ onClose }) => {
-  const closeRef = useRef(null);
+  const dialogRef = useRef(null);
 
   useEffect(() => {
-    closeRef.current?.focus();
+    dialogRef.current?.showModal();
   }, []);
 
   return (
-    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title">
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
-          <h2 id="shortcuts-title" style={{ fontSize: '1rem', fontWeight: 700 }}>Keyboard shortcuts</h2>
-          <button ref={closeRef} className="icon-btn" onClick={onClose} aria-label="Close"><X size={16} /></button>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-          {SHORTCUTS.map(({ keys, label }) => (
-            <div key={label} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '7px 4px', borderBottom: '1px solid var(--border-subtle)', fontSize: '0.85rem' }}>
-              <span style={{ color: 'var(--text-secondary)' }}>{label}</span>
-              <span style={{ display: 'inline-flex', gap: 4 }}>
-                {keys.map((k) => <kbd key={k}>{k}</kbd>)}
-              </span>
-            </div>
-          ))}
-        </div>
+    <dialog
+      ref={dialogRef}
+      className="shortcuts"
+      aria-labelledby="shortcuts-title"
+      onClose={onClose}
+      onPointerDown={(e) => {
+        // Only the backdrop: a press on the dialog's own padding also targets the dialog
+        const box = e.currentTarget.getBoundingClientRect();
+        if (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom) onClose();
+      }}
+    >
+      <div className="section-head">
+        <h2 id="shortcuts-title">Keyboard shortcuts</h2>
+        <button className="icon-btn" onClick={onClose} aria-label="Close"><X size={18} /></button>
       </div>
-    </div>
+      <dl>
+        {SHORTCUTS.map(({ keys, label }) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{keys.map((k) => <kbd key={k}>{k}</kbd>)}</dd>
+          </div>
+        ))}
+      </dl>
+    </dialog>
   );
 };
 

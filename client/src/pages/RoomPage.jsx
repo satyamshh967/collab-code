@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { MessageSquare, Users, Camera } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useRoom } from '../hooks/useRoom';
 import { useSocket } from '../hooks/useSocket';
@@ -18,7 +17,7 @@ import {
   getEditorSettings, saveEditorSettings, getLayout, saveLayout
 } from '../utils/storage';
 
-const MIN_OUTPUT_HEIGHT = 38;   // collapsed: toolbar only
+const MIN_OUTPUT_HEIGHT = 40;   // collapsed: toolbar only
 const MIN_EDITOR_HEIGHT = 140;
 
 const RoomPage = () => {
@@ -171,14 +170,15 @@ const RoomPage = () => {
   if (!isValidRoom) return null;
 
   const tabs = [
-    { id: 'chat', label: 'Chat', icon: MessageSquare, count: unread, accent: unread > 0 },
-    { id: 'users', label: 'People', icon: Users, count: users.length },
-    { id: 'snapshots', label: 'Snapshots', icon: Camera, count: snapshots.length }
+    { id: 'chat', label: 'Chat', count: unread },
+    { id: 'users', label: 'People', count: users.length },
+    { id: 'snapshots', label: 'Snapshots', count: snapshots.length }
   ];
 
   return (
     <div className="workspace">
       <Header
+        onOpenPeople={() => openTab('users')}
         sidebarOpen={layout.sidebarOpen}
         onToggleSidebar={toggleSidebar}
         editorSettings={editorSettings}
@@ -211,17 +211,15 @@ const RoomPage = () => {
         {layout.sidebarOpen && (
           <aside className="sidebar" aria-label="Room sidebar">
             <div className="sidebar-tabs" role="tablist">
-              {tabs.map(({ id, label, icon: Icon, count, accent }) => (
+              {tabs.map(({ id, label, count }) => (
                 <button
                   key={id}
                   role="tab"
                   aria-selected={activeTab === id}
-                  className={`sidebar-tab ${activeTab === id ? 'active' : ''}`}
+                  className={`sidebar-tab ${id === 'chat' && count > 0 ? 'unread' : ''}`}
                   onClick={() => setActiveTab(id)}
                 >
-                  <Icon size={14} />
-                  <span>{label}</span>
-                  {count > 0 && <span className={`badge ${accent ? 'accent' : ''}`}>{count}</span>}
+                  {label}{count > 0 && ` ${count}`}
                 </button>
               ))}
             </div>

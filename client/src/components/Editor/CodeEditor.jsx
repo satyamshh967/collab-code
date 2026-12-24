@@ -7,34 +7,51 @@ import { useRoom } from '../../hooks/useRoom';
 import { EDITOR_OPTIONS } from '../../utils/constants';
 import { getOrCreateUsername, DEFAULT_EDITOR_SETTINGS } from '../../utils/storage';
 
-const THEME_NAME = 'codecollab-dark';
-
-// Editor theme matched to the app palette instead of stock vs-dark
-const defineTheme = (monaco) => {
-  monaco.editor.defineTheme(THEME_NAME, {
+// Same palette as globals.css; Monaco only takes hex values
+const defineThemes = (monaco) => {
+  monaco.editor.defineTheme('score-light', {
+    base: 'vs',
+    inherit: true,
+    rules: [
+      { token: 'comment', foreground: '66665e', fontStyle: 'italic' },
+      { token: 'keyword', foreground: '1f4fc4' },
+      { token: 'string', foreground: '1a7041' },
+      { token: 'number', foreground: 'a83f08' },
+      { token: 'type', foreground: '7a3a96' }
+    ],
+    colors: {
+      'editor.background': '#ffffff',
+      'editor.foreground': '#17160f',
+      'editor.lineHighlightBackground': '#f5f5f3',
+      'editor.selectionBackground': '#ffe58f',
+      'editorLineNumber.foreground': '#7a7a71',
+      'editorLineNumber.activeForeground': '#17160f',
+      'editorCursor.foreground': '#17160f'
+    }
+  });
+  monaco.editor.defineTheme('score-dark', {
     base: 'vs-dark',
     inherit: true,
     rules: [
-      { token: 'comment', foreground: '71717a', fontStyle: 'italic' },
-      { token: 'keyword', foreground: 'c084fc' },
-      { token: 'string', foreground: '7dd3fc' },
-      { token: 'number', foreground: 'fbbf24' },
-      { token: 'type', foreground: '34d399' }
+      { token: 'comment', foreground: 'a19e90', fontStyle: 'italic' },
+      { token: 'keyword', foreground: '93b2ff' },
+      { token: 'string', foreground: '74cd9b' },
+      { token: 'number', foreground: 'ffab7a' },
+      { token: 'type', foreground: 'd6a8ee' }
     ],
     colors: {
-      'editor.background': '#111113',
-      'editor.lineHighlightBackground': '#1a1a20',
-      'editor.selectionBackground': '#8b5cf640',
-      'editorLineNumber.foreground': '#3f3f46',
-      'editorLineNumber.activeForeground': '#a1a1aa',
-      'editorCursor.foreground': '#a78bfa',
-      'editorIndentGuide.background1': '#1f1f26',
-      'editorWidget.background': '#1a1a20',
-      'editorWidget.border': '#2e2e38',
-      'scrollbarSlider.background': '#2b2b3480'
+      'editor.background': '#191813',
+      'editor.foreground': '#f2f0e7',
+      'editor.lineHighlightBackground': '#211f19',
+      'editor.selectionBackground': '#5c4f1b',
+      'editorLineNumber.foreground': '#8c897b',
+      'editorLineNumber.activeForeground': '#f2f0e7',
+      'editorCursor.foreground': '#ffd23e'
     }
   });
 };
+
+const darkMode = window.matchMedia('(prefers-color-scheme: dark)');
 
 const CodeEditor = ({ settings = DEFAULT_EDITOR_SETTINGS }) => {
   const { roomId, language, currentUser, registerCodeGetter, setSyncStatus, setEditor } = useRoom();
@@ -43,6 +60,13 @@ const CodeEditor = ({ settings = DEFAULT_EDITOR_SETTINGS }) => {
   const providerRef = useRef(null);
   const [isEditorReady, setIsEditorReady] = useState(false);
   const [hasSynced, setHasSynced] = useState(false);
+  const [isDark, setIsDark] = useState(darkMode.matches);
+
+  useEffect(() => {
+    const onChange = (e) => setIsDark(e.matches);
+    darkMode.addEventListener('change', onChange);
+    return () => darkMode.removeEventListener('change', onChange);
+  }, []);
 
   // Context callbacks are stable, but keep refs so the Yjs effect below only
   // re-runs when the room (not a callback identity) changes.
@@ -138,28 +162,19 @@ const CodeEditor = ({ settings = DEFAULT_EDITOR_SETTINGS }) => {
   }), [settings.fontSize, settings.minimap, settings.wordWrap]);
 
   return (
-    <div style={{ width: '100%', height: '100%', position: 'absolute', inset: 0 }}>
+    <div>
       <Editor
         height="100%"
         defaultLanguage={language}
-        theme={THEME_NAME}
-        beforeMount={defineTheme}
+        theme={isDark ? 'score-dark' : 'score-light'}
+        beforeMount={defineThemes}
         defaultValue=""
         onMount={handleEditorDidMount}
         options={options}
-        loading={
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', gap: '0.5rem', color: 'var(--text-secondary)' }}>
-            <span className="spinner" /> Loading editor...
-          </div>
-        }
+        loading={<span className="status muted"><span className="spinner" />Loading editor...</span>}
       />
       {isEditorReady && !hasSynced && (
-        <div style={{
-          position: 'absolute', top: 12, right: 24, zIndex: 5,
-          display: 'inline-flex', alignItems: 'center', gap: 8
-        }}>
-          <span className="pill warn"><span className="spinner" style={{ width: 9, height: 9, borderTopColor: '#fbbf24' }} />Loading shared document...</span>
-        </div>
+        <span className="status warn"><span className="spinner" />Loading shared document...</span>
       )}
     </div>
   );

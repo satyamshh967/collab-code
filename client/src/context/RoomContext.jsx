@@ -2,7 +2,7 @@ import React, { createContext, useState, useCallback, useEffect, useMemo, useRef
 import { useSocket } from '../hooks/useSocket';
 import { SOCKET_EVENTS } from '../utils/constants';
 import { api } from '../services/api';
-import { fireEmojiBurst } from '../utils/confetti';
+import { fireEmojiBurst } from '../utils/emojiBurst';
 import toast from 'react-hot-toast';
 
 export const RoomContext = createContext();
@@ -77,13 +77,13 @@ export const RoomProvider = ({ children }) => {
     };
 
     const handleUserJoined = (user) => {
-      toast(`${user.username} joined`, { icon: '👋', id: `join-${user.id}` });
+      toast(`${user.username} joined`, { id: `join-${user.id}` });
     };
 
     // Language changed by a peer (the server doesn't echo our own change back)
     const handleLanguageChange = (newLanguage) => {
       setLanguage(newLanguage);
-      toast(`Language switched to ${newLanguage}`, { icon: '🔄', id: 'language-change' });
+      toast(`Language switched to ${newLanguage}`, { id: 'language-change' });
     };
 
     const handleChatMessage = (msg) => {
@@ -96,7 +96,7 @@ export const RoomProvider = ({ children }) => {
     };
 
     const handleSnapshotRestored = ({ label, restoredBy }) => {
-      toast(`${restoredBy} restored "${label}"`, { icon: '⏪' });
+      toast(`${restoredBy} restored "${label}"`);
     };
 
     const handleReaction = ({ emoji, userId }) => {

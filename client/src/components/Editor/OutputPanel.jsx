@@ -1,25 +1,23 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Play, Copy, Trash2, ChevronDown, ChevronUp, Check, Terminal, Keyboard as InputIcon } from 'lucide-react';
+import { Play, Copy, Trash2, ChevronDown, ChevronUp, Check } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useRoom } from '../../hooks/useRoom';
-import { fireConfetti } from '../../utils/confetti';
 import { LANGUAGES, RUNNABLE_LANGUAGES } from '../../utils/constants';
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
-const StatusBadge = ({ status, exitCode, executionTime, elapsed }) => {
-  switch (status) {
-    case 'queued':
-      return <span className="pill warn"><span className="spinner" style={{ width: 9, height: 9, borderTopColor: '#fbbf24' }} />Queued · {elapsed}s</span>;
-    case 'running':
-      return <span className="pill info"><span className="spinner" style={{ width: 9, height: 9, borderTopColor: '#7dd3fc' }} />Running · {elapsed}s</span>;
-    case 'completed':
-      return <span className="pill ok">✓ Exit 0 · {executionTime}ms</span>;
-    case 'failed':
-      return <span className="pill bad">✕ Exit {exitCode ?? 1}{executionTime ? ` · ${executionTime}ms` : ''}</span>;
-    default:
-      return null;
-  }
+const STATUS_TONE = { queued: 'info', running: 'info', completed: 'ok', failed: 'bad' };
+
+const RunStatus = ({ status, exitCode, executionTime, elapsed }) => {
+  if (status === 'idle') return null;
+  const running = status === 'queued' || status === 'running';
+  return (
+    <span className={`status ${STATUS_TONE[status]}`}>
+      {running
+        ? <>{status === 'queued' ? 'Queued' : 'Running'} {elapsed} s</>
+        : <><i className="barline" />Exit {exitCode ?? (status === 'failed' ? 1 : 0)}{executionTime ? `, ${executionTime} ms` : ''}</>}
+    </span>
+  );
 };
 
 const OutputPanel = ({ height = 260, collapsed = false, onToggleCollapse }) => {
@@ -29,7 +27,6 @@ const OutputPanel = ({ height = 260, collapsed = false, onToggleCollapse }) => {
   const [copied, setCopied] = useState(false);
   const [elapsed, setElapsed] = useState('0.0');
   const terminalRef = useRef(null);
-  const celebratedJobRef = useRef(null);
 
   const { status, output, error, exitCode, executionTime, runBy, isOwnRun, jobId } = executionState;
   const isRunning = status === 'queued' || status === 'running';
@@ -47,14 +44,6 @@ const OutputPanel = ({ height = 260, collapsed = false, onToggleCollapse }) => {
     const timer = setInterval(() => setElapsed(((Date.now() - start) / 1000).toFixed(1)), 100);
     return () => clearInterval(timer);
   }, [isRunning, jobId]);
-
-  // Celebrate only our own successful runs, once per job
-  useEffect(() => {
-    if (status === 'completed' && exitCode === 0 && isOwnRun && jobId && celebratedJobRef.current !== jobId) {
-      celebratedJobRef.current = jobId;
-      fireConfetti();
-    }
-  }, [status, exitCode, isOwnRun, jobId]);
 
   // Jump to the output when a run starts, and keep it scrolled to the end
   useEffect(() => {
@@ -102,47 +91,44 @@ const OutputPanel = ({ height = 260, collapsed = false, onToggleCollapse }) => {
 
   const hasOutput = Boolean(output || error);
 
+  const showTab = (next) => {
+    setTab(next);
+    if (collapsed) onToggleCollapse?.();
+  };
+
   return (
-    <section className="output-panel" style={{ height: collapsed ? 38 : height }} aria-label="Program output">
+    <section className="output-panel" style={{ height: collapsed ? 40 : height }} aria-label="Program output">
+      {status !== 'idle' && <i key={isRunning ? 'running' : jobId} className={`run-rule ${STATUS_TONE[status]}`} />}
       <div className="output-toolbar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 }}>
-          <button className="icon-btn" style={{ minWidth: 26, padding: 0 }} onClick={onToggleCollapse} title={collapsed ? 'Expand panel (Ctrl+J)' : 'Collapse panel (Ctrl+J)'} aria-expanded={!collapsed}>
-            {collapsed ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+        <div className="group">
+          <button className="icon-btn" onClick={onToggleCollapse} title={collapsed ? 'Expand panel (Ctrl+J)' : 'Collapse panel (Ctrl+J)'}>
+            {collapsed ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
           </button>
-          <button className={`output-tab ${tab === 'output' ? 'active' : ''}`} onClick={() => { setTab('output'); if (collapsed) onToggleCollapse?.(); }}>
-            <Terminal size={12} /> Output
+          <button className="icon-btn" aria-pressed={tab === 'output'} onClick={() => showTab('output')}>Output</button>
+          <button className="icon-btn" aria-pressed={tab === 'input'} onClick={() => showTab('input')} title="Text passed to your program's standard input">
+            Input{stdin && ' (set)'}
           </button>
-          <button className={`output-tab ${tab === 'input' ? 'active' : ''}`} onClick={() => { setTab('input'); if (collapsed) onToggleCollapse?.(); }} title="Text passed to your program's standard input">
-            <InputIcon size={12} /> Input
-            {stdin && <span className="status-dot" style={{ width: 5, height: 5, background: 'var(--accent)' }} />}
-          </button>
-          <span className="hide-mobile" style={{ marginLeft: 6, display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-            <StatusBadge status={status} exitCode={exitCode} executionTime={executionTime} elapsed={elapsed} />
-            {runBy && status !== 'idle' && !isOwnRun && (
-              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis' }}>run by {runBy}</span>
-            )}
-          </span>
+          <RunStatus status={status} exitCode={exitCode} executionTime={executionTime} elapsed={elapsed} />
+          {runBy && status !== 'idle' && !isOwnRun && <span className="muted truncate hide-mobile">run by {runBy}</span>}
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+        <div className="group">
           {hasOutput && (
-            <button className="icon-btn" onClick={handleCopyOutput} title="Copy output">
-              {copied ? <Check size={14} color="#10b981" /> : <Copy size={14} />}
+            <button className="icon-btn hide-mobile" onClick={handleCopyOutput} title="Copy output">
+              {copied ? <Check size={16} /> : <Copy size={16} />}
             </button>
           )}
-          <button className="icon-btn" onClick={clearExecutionOutput} title="Clear output" disabled={!hasOutput && status === 'idle'}>
-            <Trash2 size={14} />
+          <button className="icon-btn hide-mobile" onClick={clearExecutionOutput} title="Clear output" disabled={!hasOutput && status === 'idle'}>
+            <Trash2 size={16} />
           </button>
           <button
-            className="btn btn-primary"
+            className="btn small run"
             onClick={handleRun}
             disabled={isRunning || !canRun}
-            style={{ padding: '0.3rem 0.8rem', fontSize: '0.78rem', height: 28, marginLeft: 4 }}
             title={canRun ? `Run code (${isMac ? '⌘' : 'Ctrl'}+Enter)` : `Running ${languageName} isn't supported yet (JavaScript, Python and Java can run)`}
           >
-            {isRunning
-              ? <><span className="spinner" style={{ width: 11, height: 11, borderTopColor: '#fff' }} /> Running</>
-              : <><Play size={12} fill="#fff" /> Run <kbd className="hide-mobile" style={{ background: 'rgba(0,0,0,0.25)', borderColor: 'rgba(255,255,255,0.2)', color: '#ede9fe' }}>{isMac ? '⌘' : 'Ctrl'}↵</kbd></>}
+            {isRunning ? <span className="spinner" /> : <Play size={14} fill="currentColor" />}
+            {isRunning ? 'Running' : 'Run'}
           </button>
         </div>
       </div>
@@ -152,21 +138,19 @@ const OutputPanel = ({ height = 260, collapsed = false, onToggleCollapse }) => {
           {hasOutput ? (
             <>
               {output && <div>{output}</div>}
-              {error && <div style={{ color: '#f87171', marginTop: output ? 6 : 0 }}>{error}</div>}
+              {error && <div className="bad">{error}</div>}
             </>
           ) : isRunning ? (
-            <div style={{ color: 'var(--text-muted)' }}>{status === 'queued' ? 'Waiting for a sandbox...' : 'Running...'}</div>
+            <p className="hint">{status === 'queued' ? 'Waiting for a sandbox...' : 'Running...'}</p>
           ) : status === 'completed' ? (
-            <div style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>Program finished with no output.</div>
+            <p className="hint">The program finished and printed nothing.</p>
+          ) : canRun ? (
+            <p className="hint">
+              Press <kbd>{isMac ? '⌘' : 'Ctrl'}</kbd> <kbd>Enter</kbd> to run this {languageName} file. Everyone in the room sees the result.
+              <br />If it reads input, type that in the <button className="link-btn" onClick={() => setTab('input')}>Input tab</button> first.
+            </p>
           ) : (
-            <div style={{ color: '#52525b', lineHeight: 1.8 }}>
-              {canRun ? (
-                <>Press <kbd>{isMac ? '⌘' : 'Ctrl'}</kbd> <kbd>Enter</kbd> or <strong style={{ color: '#a1a1aa' }}>Run</strong> to execute this {languageName} file in a sandbox. Everyone in the room sees the result.
-                  <br />Need input? Put it in the <button onClick={() => setTab('input')} style={{ background: 'none', border: 'none', color: '#a78bfa', cursor: 'pointer', padding: 0, font: 'inherit' }}>Input tab</button>.</>
-              ) : (
-                <>{languageName} is editable here, but running it isn't supported yet. Switch to JavaScript, Python or Java to run code.</>
-              )}
-            </div>
+            <p className="hint">You can edit {languageName} here but not run it yet. Switch to JavaScript, Python or Java to run code.</p>
           )}
         </div>
       )}
@@ -176,7 +160,7 @@ const OutputPanel = ({ height = 260, collapsed = false, onToggleCollapse }) => {
           className="stdin-input"
           value={stdin}
           onChange={(e) => setStdin(e.target.value)}
-          placeholder={'Text here is sent to your program\'s standard input when you press Run.\nExample: one value per line for input() / Scanner / readline.'}
+          placeholder={'Your program reads this as standard input when you press Run.\nPut one value per line.'}
           spellCheck={false}
           aria-label="Program input (stdin)"
         />

@@ -1,158 +1,97 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api } from '../../services/api';
 import toast from 'react-hot-toast';
-import { LANGUAGES } from '../../utils/constants';
-import { generateUsername } from '../../utils/helpers';
-import { getUsername, setUsername as saveUsername } from '../../utils/storage';
-import { Sparkles, Dices, ArrowRight, ShieldCheck } from 'lucide-react';
+import { api } from '../../services/api';
+import { LANGUAGES, RUNNABLE_LANGUAGES } from '../../utils/constants';
+import { generateRoomId } from '../../utils/storage';
 
-const CreateRoom = ({ selectedLanguage, onLanguageChange }) => {
+const LANGUAGE_GROUPS = [
+  { label: 'Can run', languages: LANGUAGES.filter((l) => RUNNABLE_LANGUAGES.has(l.id)) },
+  { label: 'Edit only', languages: LANGUAGES.filter((l) => !RUNNABLE_LANGUAGES.has(l.id)) }
+];
+
+const CreateRoom = ({ onSaveUsername }) => {
   const [name, setName] = useState('');
-  const [username, setUsername] = useState(() => getUsername() || generateUsername());
-  const [internalLanguage, setInternalLanguage] = useState('javascript');
-  const language = selectedLanguage !== undefined ? selectedLanguage : internalLanguage;
-  const setLanguage = onLanguageChange || setInternalLanguage;
+  const [language, setLanguage] = useState('javascript');
   const [isInterview, setIsInterview] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
+  const [busy, setBusy] = useState(null); // 'room' | 'scratchpad' | null
   const navigate = useNavigate();
-
-  const handleRandomizeName = () => {
-    const newName = generateUsername();
-    setUsername(newName);
-    toast('Generated new username!', { icon: '🎲' });
-  };
 
   const handleCreate = async (e) => {
     e.preventDefault();
     if (!name.trim()) {
-      toast.error('Please enter a room name');
+      toast.error('Give the room a name first');
       return;
     }
-
-    setIsLoading(true);
+    setBusy('room');
     try {
-      saveUsername(username.trim().slice(0, 32) || generateUsername());
+      onSaveUsername();
       const room = await api.createRoom({ name: name.trim(), language, isInterview });
-      toast.success('Room created successfully! 🎉');
       navigate(`/room/${room.id || room.roomId}`);
     } catch (err) {
-      toast.error(err.message || 'Failed to create room via API');
-    } finally {
-      setIsLoading(false);
+      toast.error(err.message || 'Could not create the room. Try again.');
+      setBusy(null);
+    }
+  };
+
+  const handleScratchpad = async () => {
+    setBusy('scratchpad');
+    onSaveUsername();
+    try {
+      const room = await api.createRoom({ name: 'Scratchpad', language });
+      navigate(`/room/${room.id || room.roomId}`);
+    } catch (e) {
+      navigate(`/room/${generateRoomId()}`); // offline API: an ad-hoc room still works
     }
   };
 
   return (
-    <form onSubmit={handleCreate} style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
-      <div>
-        <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-          Room Name
-        </label>
-        <input 
-          className="input" 
-          placeholder="e.g. Distributed Algorithms" 
-          value={name} 
-          onChange={e => setName(e.target.value)} 
-          required 
-          autoFocus
-        />
-      </div>
+    <form onSubmit={handleCreate}>
+      <label className="field">
+        <span>Room name</span>
+        <input className="input" placeholder="Graph practice" value={name} onChange={(e) => setName(e.target.value)} required />
+      </label>
 
-      <div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
-          <label style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-            Your Display Name
-          </label>
-          <button
-            type="button"
-            onClick={handleRandomizeName}
-            style={{ background: 'transparent', border: 'none', color: 'var(--accent)', fontSize: '0.75rem', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px', padding: 0 }}
-            title="Randomize username"
-          >
-            <Dices size={13} />
-            Randomize
-          </button>
-        </div>
-        <input 
-          className="input" 
-          placeholder="Your Username" 
-          value={username} 
-          onChange={e => setUsername(e.target.value)} 
-          required 
-        />
-      </div>
-
-      <div>
-        <label style={{ display: 'block', fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-          Programming Language
-        </label>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.5rem' }}>
-          {LANGUAGES.map((lang) => {
-            const isSelected = language === lang.id;
-            return (
-              <button
-                key={lang.id}
-                type="button"
-                onClick={() => setLanguage(lang.id)}
-                style={{
-                  padding: '0.55rem 0.75rem',
-                  borderRadius: '6px',
-                  background: isSelected ? 'rgba(139, 92, 246, 0.12)' : '#141418',
-                  border: isSelected ? '1.5px solid #8b5cf6' : '1px solid var(--border)',
-                  color: isSelected ? '#f4f4f5' : 'var(--text-secondary)',
-                  fontWeight: isSelected ? 600 : 500,
-                  fontSize: '0.82rem',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between'
-                }}
-              >
-                <span>{lang.name}</span>
-                <span className={`ref-radio ${isSelected ? 'active' : ''}`} />
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      <div style={{ background: '#141418', border: '1px solid var(--border)', borderRadius: '6px', padding: '0.75rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <ShieldCheck size={16} color="var(--accent)" />
-          <div>
-            <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-primary)' }}>Interview Mode</div>
-            <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Focused technical interview environment</div>
+      <fieldset>
+        <legend>Language</legend>
+        {LANGUAGE_GROUPS.map((group) => (
+          <div className="chips" key={group.label}>
+            <span>{group.label}</span>
+            {group.languages.map((lang) => (
+              <label key={lang.id}>
+                <input
+                  type="radio"
+                  name="language"
+                  className="visually-hidden"
+                  checked={language === lang.id}
+                  onChange={() => setLanguage(lang.id)}
+                />
+                <span className="chip">{lang.name}</span>
+              </label>
+            ))}
           </div>
-        </div>
-        <input 
-          type="checkbox" 
-          checked={isInterview} 
-          onChange={e => setIsInterview(e.target.checked)} 
-          style={{ width: '16px', height: '16px', cursor: 'pointer', accentColor: 'var(--accent)' }}
-        />
-      </div>
+        ))}
+      </fieldset>
 
-      <button 
-        type="submit" 
-        className="btn btn-primary" 
-        disabled={isLoading} 
-        style={{ padding: '0.7rem', fontSize: '0.9rem', marginTop: '0.2rem', borderRadius: '6px' }}
-      >
-        {isLoading ? (
-          <>
-            <span className="spinner" style={{ width: '15px', height: '15px' }} />
-            Creating Workspace...
-          </>
-        ) : (
-          <>
-            <Sparkles size={15} />
-            Create Collaborative Room
-            <ArrowRight size={15} />
-          </>
-        )}
-      </button>
+      <label className="toggle-row">
+        <span>
+          <strong>Interview room</strong>
+          <span className="muted">Shows everyone a countdown that you control.</span>
+        </span>
+        <input type="checkbox" role="switch" className="visually-hidden" checked={isInterview} onChange={(e) => setIsInterview(e.target.checked)} />
+        <span className="switch" />
+      </label>
+
+      <div className="row">
+        <button type="submit" className="btn primary" disabled={Boolean(busy)}>
+          {busy === 'room' && <span className="spinner" />}
+          Create room
+        </button>
+        <button type="button" className="btn" onClick={handleScratchpad} disabled={Boolean(busy)} title="Opens an unnamed room in the language you picked">
+          {busy === 'scratchpad' && <span className="spinner" />}
+          Open a scratchpad
+        </button>
+      </div>
     </form>
   );
 };

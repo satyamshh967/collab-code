@@ -179,7 +179,7 @@ export class MonacoBinding {
                 top: -1.35em !important;
                 left: -2px !important;
                 background-color: ${color} !important;
-                color: #ffffff !important;
+                color: #000000 !important;
                 font-size: 11px !important;
                 font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
                 font-weight: 600 !important;

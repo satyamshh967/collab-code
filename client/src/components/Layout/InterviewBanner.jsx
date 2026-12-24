@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Timer, Plus, Square } from 'lucide-react';
 import { useRoom } from '../../hooks/useRoom';
 
 const formatDuration = (ms) => {
@@ -34,50 +33,25 @@ const InterviewBanner = () => {
   const urgent = !ended && remaining < 5 * 60 * 1000;
   const isHost = Boolean(currentUser?.isOwner);
 
-  const tone = ended
-    ? { bg: 'rgba(113, 113, 122, 0.12)', border: 'rgba(113, 113, 122, 0.3)', fg: '#a1a1aa' }
-    : urgent
-      ? { bg: 'rgba(239, 68, 68, 0.12)', border: 'rgba(239, 68, 68, 0.35)', fg: '#fca5a5' }
-      : { bg: 'rgba(245, 158, 11, 0.1)', border: 'rgba(245, 158, 11, 0.3)', fg: '#fcd34d' };
-
   return (
-    <div
-      role="timer"
-      aria-live="off"
-      style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
-        padding: '0.4rem 1rem', background: tone.bg, borderBottom: `1px solid ${tone.border}`,
-        color: tone.fg, fontSize: '0.82rem', fontWeight: 600, flexShrink: 0
-      }}
-    >
-      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-        <Timer size={15} />
-        {ended ? 'Interview ended' : 'Interview in progress'}
-      </span>
+    <div role="timer" aria-live="off" className={`interview ${urgent ? 'bad' : ''}`}>
+      <span>{ended ? 'Interview ended' : 'Interview'}</span>
 
-      <span style={{ fontVariantNumeric: 'tabular-nums', fontFamily: 'monospace', fontSize: '0.95rem' }}>
+      <time>
         {ended
           ? `Total time ${formatDuration(elapsed)}`
           : overtime
             ? `Over time by ${formatDuration(-remaining)}`
             : `${formatDuration(remaining)} left`}
-      </span>
+      </time>
 
       {isHost && !ended ? (
-        <span style={{ display: 'inline-flex', gap: 6 }}>
-          <button className="icon-btn bordered" style={{ height: 26, color: tone.fg }} onClick={extendInterview} title="Add 10 minutes for everyone">
-            <Plus size={13} /> 10 min
-          </button>
-          <button
-            className="icon-btn bordered"
-            style={{ height: 26, color: '#fca5a5' }}
-            onClick={() => window.confirm('End the interview for everyone?') && endInterview()}
-          >
-            <Square size={11} /> End
-          </button>
+        <span className="group">
+          <button className="btn small" onClick={extendInterview} title="Add 10 minutes for everyone">Add 10 min</button>
+          <button className="btn small" onClick={() => window.confirm('End the interview for everyone?') && endInterview()}>End</button>
         </span>
       ) : (
-        <span style={{ fontSize: '0.75rem', opacity: 0.8 }}>{isHost ? '' : 'Timer controlled by the host'}</span>
+        <span className="muted hide-mobile">{isHost ? '' : 'The host controls the clock'}</span>
       )}
     </div>
   );

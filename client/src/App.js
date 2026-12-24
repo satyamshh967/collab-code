@@ -11,10 +11,7 @@ import NotFoundPage from './pages/NotFoundPage';
 const RoomPage = lazy(() => import('./pages/RoomPage'));
 
 const PageLoader = () => (
-  <div style={{ height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.6rem', color: 'var(--text-secondary)' }}>
-    <span className="spinner" />
-    Loading workspace...
-  </div>
+  <div className="center-screen muted"><span className="spinner" />Opening the room...</div>
 );
 
 function App() {
@@ -31,10 +28,11 @@ function App() {
           </Suspense>
         </div>
         <Toaster
-          position="bottom-right"
+          position="bottom-center"
+          containerStyle={{ bottom: 40 }}
           toastOptions={{
             duration: 3000,
-            style: { background: '#1d1d24', color: '#f4f4f5', border: '1px solid #2e2e38', fontSize: '0.85rem' }
+            style: { background: 'var(--page)', color: 'var(--ink)', border: '1px solid var(--line)', boxShadow: 'var(--shadow)' }
           }}
         />
       </RoomProvider>

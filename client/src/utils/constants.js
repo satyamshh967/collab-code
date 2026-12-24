@@ -58,7 +58,7 @@ export const EDITOR_OPTIONS = {
   minimap: { enabled: true },
   lineNumbers: 'on',
   autoClosingBrackets: 'always',
-  fontFamily: "'Fira Code', 'Consolas', monospace",
+  fontFamily: "'Cascadia Code', 'Fira Code', Consolas, Menlo, monospace",
   fontSize: 14,
   scrollBeyondLastLine: false,
   automaticLayout: true,

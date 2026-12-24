@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Users, MessageSquare, Keyboard, Play, Lock } from 'lucide-react';
+import { Users, MessageSquare, Keyboard } from 'lucide-react';
 import { useRoom } from '../../hooks/useRoom';
 import { LANGUAGES, RUNNABLE_LANGUAGES } from '../../utils/constants';
 
@@ -22,9 +22,9 @@ const CursorPosition = ({ editor }) => {
   }, [editor]);
 
   return (
-    <span className="status-item">
+    <span>
       Ln {pos.line}, Col {pos.column}
-      {pos.selected > 0 && <span style={{ color: '#a78bfa' }}>({pos.selected} selected)</span>}
+      {pos.selected > 0 && ` (${pos.selected} selected)`}
     </span>
   );
 };
@@ -37,39 +37,34 @@ const StatusBar = ({ unreadMessages, onOpenChat, onOpenPeople, onShowShortcuts }
 
   let runSummary = null;
   if (status === 'queued' || status === 'running') {
-    runSummary = <span style={{ color: '#7dd3fc' }}>{runBy ? `${runBy} is running code...` : 'Running...'}</span>;
+    runSummary = <span className="info">{runBy ? `${runBy} is running code...` : 'Running...'}</span>;
   } else if (status === 'completed') {
-    runSummary = <span style={{ color: '#34d399' }}>Last run OK · {executionTime}ms</span>;
+    runSummary = <span className="ok">Last run finished in {executionTime} ms</span>;
   } else if (status === 'failed') {
-    runSummary = <span style={{ color: '#f87171' }}>Last run failed</span>;
+    runSummary = <span className="bad">Last run failed</span>;
   }
 
   return (
-    <footer className="status-bar" role="status">
-      <div className="status-bar-group">
-        <span className="status-item" title={syncStatus === 'connected' ? 'Shared document is in sync' : 'Waiting for the shared document'}>
-          <span className="status-dot" style={{ width: 6, height: 6, background: syncStatus === 'connected' ? 'var(--success)' : 'var(--warning)' }} />
+    <footer className="status-bar">
+      <div className="group">
+        <span className={syncStatus === 'connected' ? '' : 'warn'} title={syncStatus === 'connected' ? 'Shared document is in sync' : 'Waiting for the shared document'}>
           {syncStatus === 'connected' ? 'Synced' : 'Syncing'}
         </span>
-        <button className="status-item clickable" onClick={onOpenPeople} title="Show people in this room">
-          <Users size={12} /> {users.length}
+        <button onClick={onOpenPeople} title="Show people in this room" aria-label={`${users.length} in this room`}>
+          <Users size={14} /> {users.length}
         </button>
-        <button className="status-item clickable" onClick={onOpenChat} title="Open chat (Ctrl+Shift+M)">
-          <MessageSquare size={12} />
-          {unreadMessages > 0 ? <span style={{ color: '#c4b5fd', fontWeight: 600 }}>{unreadMessages} new</span> : 'Chat'}
+        <button onClick={onOpenChat} title="Open chat (Ctrl+Shift+M)">
+          <MessageSquare size={14} />
+          {unreadMessages > 0 ? <strong className="info">{unreadMessages} new</strong> : 'Chat'}
         </button>
         <span className="hide-mobile">{runSummary}</span>
       </div>
 
-      <div className="status-bar-group">
+      <div className="group">
         <CursorPosition editor={editor} />
-        <span className="status-item hide-mobile">{languageName}</span>
-        <span className="status-item hide-mobile" title={runnable ? 'This language can be run' : 'Editing only: running this language is not supported yet'}>
-          {runnable ? <Play size={11} /> : <Lock size={11} />}
-          {runnable ? 'Runnable' : 'Edit only'}
-        </span>
-        <button className="status-item clickable hide-mobile" onClick={onShowShortcuts} title="Keyboard shortcuts (?)">
-          <Keyboard size={12} />
+        <span className="hide-mobile">{languageName}{runnable ? '' : ' (edit only)'}</span>
+        <button className="hide-mobile" onClick={onShowShortcuts} title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">
+          <Keyboard size={14} />
         </button>
       </div>
     </footer>

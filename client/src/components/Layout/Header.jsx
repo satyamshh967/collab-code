@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import {
-  Share2, Check, Copy, SmilePlus, Settings2, Download, PanelRightClose, PanelRightOpen,
+  Check, Copy, SmilePlus, Settings2, Download, PanelRightClose, PanelRightOpen,
   LogOut, Minus, Plus
 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -9,6 +9,7 @@ import { useRoom } from '../../hooks/useRoom';
 import { useSocket } from '../../hooks/useSocket';
 import { usePopover } from '../../hooks/usePopover';
 import LanguageSelector from '../Editor/LanguageSelector';
+import Brand from './Brand';
 
 const QUICK_REACTIONS = ['🔥', '🚀', '🎉', '❤️', '👏', '🧠', '💡', '🐛', '👀', '✅'];
 
@@ -25,52 +26,35 @@ const copyText = async (text) => {
   }
 };
 
-const ConnectionPill = () => {
+/** Everyone in the room, joined by one bracket. The bracket breaks while the connection is down. */
+const Parts = ({ users, currentUser, onOpenPeople }) => {
   const { isConnected } = useSocket();
   const { syncStatus } = useRoom();
+  const problem = !isConnected ? 'Reconnecting' : syncStatus !== 'connected' ? 'Syncing' : null;
+  const shown = users.slice(0, 3);
 
-  if (!isConnected) {
-    return <span className="pill bad" title="Lost connection to the server. Reconnecting automatically..."><span className="spinner" style={{ width: 9, height: 9, borderTopColor: '#f87171' }} />Reconnecting</span>;
-  }
-  if (syncStatus !== 'connected') {
-    return <span className="pill warn" title="Connecting the shared editor..."><span className="spinner" style={{ width: 9, height: 9, borderTopColor: '#fbbf24' }} />Syncing</span>;
-  }
-  return <span className="pill ok" title="Connected. Edits sync live."><span className="status-dot pulsing" style={{ width: 6, height: 6 }} />Live</span>;
-};
-
-const Facepile = ({ users, currentUser }) => {
-  const shown = users.slice(0, 5);
-  const extra = users.length - shown.length;
   return (
-    <div className="hide-mobile" style={{ display: 'flex', alignItems: 'center' }} aria-label={`${users.length} people in this room`}>
-      {shown.map((u, idx) => (
-        <div
-          key={u.id || idx}
-          title={`${u.username}${u.id === currentUser?.id ? ' (you)' : ''}${u.isOwner ? ' · host' : ''}`}
-          style={{
-            width: 26, height: 26, borderRadius: '50%',
-            background: u.color || '#8b5cf6', color: '#fff',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: 11, fontWeight: 700,
-            marginLeft: idx === 0 ? 0 : -7,
-            border: '2px solid #141418',
-            boxShadow: u.id === currentUser?.id ? '0 0 0 1.5px #a78bfa' : 'none',
-            position: 'relative', zIndex: shown.length - idx
-          }}
-        >
-          {(u.username || 'G').charAt(0).toUpperCase()}
-        </div>
-      ))}
-      {extra > 0 && (
-        <div style={{ marginLeft: -7, width: 26, height: 26, borderRadius: '50%', background: '#26262e', color: '#d4d4d8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 700, border: '2px solid #141418' }}>
-          +{extra}
-        </div>
-      )}
-    </div>
+    <>
+      <button
+        className={`parts system hide-mobile ${problem ? 'broken' : ''}`}
+        onClick={onOpenPeople}
+        title="Show people in this room"
+        aria-label={`${users.length} ${users.length === 1 ? 'person' : 'people'} in this room`}
+      >
+        {shown.map((u) => (
+          <span key={u.id} className="truncate">
+            {u.id === currentUser?.id ? 'You' : u.username}
+            <i className="part-line" style={{ background: u.color }} />
+          </span>
+        ))}
+        {users.length > shown.length && <span>+{users.length - shown.length}</span>}
+      </button>
+      {problem && <span className="status" role="status"><span className="spinner" />{problem}</span>}
+    </>
   );
 };
 
-const Header = ({ sidebarOpen, onToggleSidebar, editorSettings, onEditorSettingsChange, onShowShortcuts }) => {
+const Header = ({ onOpenPeople, sidebarOpen, onToggleSidebar, editorSettings, onEditorSettingsChange, onShowShortcuts }) => {
   const navigate = useNavigate();
   const { roomId, roomInfo, users, currentUser, language, leaveRoom, sendReaction, getCurrentCode } = useRoom();
   const [copiedLink, setCopiedLink] = useState(false);
@@ -116,116 +100,72 @@ const Header = ({ sidebarOpen, onToggleSidebar, editorSettings, onEditorSettings
   };
 
   return (
-    <header style={{
-      display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem',
-      padding: '0 0.75rem 0 1rem', height: 52, flexShrink: 0,
-      background: '#141418', borderBottom: '1px solid var(--border)', position: 'relative', zIndex: 50
-    }}>
-      {/* Left: brand, room identity, presence */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
-        <Link to="/" title="Home" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-          <div style={{ width: 26, height: 26, borderRadius: 7, background: 'linear-gradient(135deg, #7c3aed, #a855f7)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.8rem' }}>⚡</div>
-          <span className="hide-narrow" style={{ color: '#f4f4f5', fontWeight: 700, fontSize: '1rem', letterSpacing: '-0.3px' }}>
-            Code<span style={{ color: '#a78bfa' }}>Collab</span>
-          </span>
-        </Link>
-
-        <div style={{ width: 1, height: 22, background: 'var(--border)' }} className="hide-mobile" />
-
-        <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}>
-          <span style={{ fontWeight: 600, fontSize: '0.88rem', color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 220 }} title={roomInfo?.name}>
-            {roomInfo?.name || 'Joining room...'}
-          </span>
-          <button
-            onClick={copyRoomId}
-            title="Copy room code"
-            style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--text-muted)', fontFamily: 'monospace', fontSize: '0.72rem', display: 'inline-flex', alignItems: 'center', gap: 4, width: 'fit-content' }}
-          >
-            #{roomId} <Copy size={10} />
-          </button>
+    <header className="room-header">
+      <div className="group identity">
+        <Brand iconOnly />
+        <div className="room-title">
+          <strong className="truncate" title={roomInfo?.name}>{roomInfo?.name || 'Joining room...'}</strong>
+          <button onClick={copyRoomId} title="Copy room code">{roomId} <Copy size={12} /></button>
         </div>
-
-        <ConnectionPill />
-        <Facepile users={users} currentUser={currentUser} />
+        <Parts users={users} currentUser={currentUser} onOpenPeople={onOpenPeople} />
       </div>
 
-      {/* Right: actions */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexShrink: 0 }}>
+      <div className="group actions">
+        <LanguageSelector />
+
         <div className="popover-anchor" ref={reactions.ref}>
-          <button className={`icon-btn ${reactions.open ? 'active' : ''}`} onClick={reactions.toggle} title="Send a reaction everyone sees" aria-haspopup="true" aria-expanded={reactions.open}>
-            <SmilePlus size={16} />
+          <button className="icon-btn" onClick={reactions.toggle} title="Send a reaction everyone sees" aria-haspopup="true" aria-expanded={reactions.open}>
+            <SmilePlus size={18} />
           </button>
           {reactions.open && (
-            <div className="popover" style={{ minWidth: 0, display: 'grid', gridTemplateColumns: 'repeat(5, 36px)', gap: 2 }}>
+            <div className="popover emoji">
               {QUICK_REACTIONS.map((emoji) => (
-                <button
-                  key={emoji}
-                  className="menu-row"
-                  style={{ justifyContent: 'center', fontSize: 18, padding: 6 }}
-                  onClick={() => sendReaction(emoji)}
-                  title={`React with ${emoji}`}
-                >
-                  {emoji}
-                </button>
+                <button key={emoji} onClick={() => sendReaction(emoji)} title={`React with ${emoji}`}>{emoji}</button>
               ))}
             </div>
           )}
         </div>
 
-        <LanguageSelector />
-
         <div className="popover-anchor" ref={settings.ref}>
-          <button className={`icon-btn ${settings.open ? 'active' : ''}`} onClick={settings.toggle} title="Editor settings" aria-haspopup="true" aria-expanded={settings.open}>
-            <Settings2 size={16} />
+          <button className="icon-btn" onClick={settings.toggle} title="Editor settings" aria-haspopup="true" aria-expanded={settings.open}>
+            <Settings2 size={18} />
           </button>
           {settings.open && (
-            <div className="popover" style={{ width: 250 }}>
-              <div className="popover-section-title">Editor</div>
-              <div className="menu-row" style={{ cursor: 'default' }}>
+            <div className="popover">
+              <div className="menu-row">
                 <span>Font size</span>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                  <button className="icon-btn bordered" style={{ height: 24, minWidth: 24, padding: 0 }} onClick={() => setFontSize(-1)} aria-label="Smaller font"><Minus size={12} /></button>
-                  <span style={{ width: 22, textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>{editorSettings.fontSize}</span>
-                  <button className="icon-btn bordered" style={{ height: 24, minWidth: 24, padding: 0 }} onClick={() => setFontSize(1)} aria-label="Larger font"><Plus size={12} /></button>
+                <span className="stepper">
+                  <button className="icon-btn" onClick={() => setFontSize(-1)} aria-label="Smaller font"><Minus size={14} /></button>
+                  {editorSettings.fontSize}
+                  <button className="icon-btn" onClick={() => setFontSize(1)} aria-label="Larger font"><Plus size={14} /></button>
                 </span>
               </div>
               <button className="menu-row" onClick={() => onEditorSettingsChange({ wordWrap: !editorSettings.wordWrap })} role="switch" aria-checked={editorSettings.wordWrap}>
-                <span>Word wrap</span><span className={`switch ${editorSettings.wordWrap ? 'on' : ''}`} />
+                Word wrap<span className="switch" />
               </button>
               <button className="menu-row" onClick={() => onEditorSettingsChange({ minimap: !editorSettings.minimap })} role="switch" aria-checked={editorSettings.minimap}>
-                <span>Minimap</span><span className={`switch ${editorSettings.minimap ? 'on' : ''}`} />
+                Minimap<span className="switch" />
               </button>
-              <div style={{ height: 1, background: 'var(--border)', margin: '4px 0' }} />
+              <hr />
               <button className="menu-row" onClick={() => { settings.close(); downloadCode(); }}>
-                <span>Download file</span><Download size={14} color="var(--text-muted)" />
+                Download file<Download size={16} />
               </button>
               <button className="menu-row" onClick={() => { settings.close(); onShowShortcuts(); }}>
-                <span>Keyboard shortcuts</span><kbd>?</kbd>
+                Keyboard shortcuts<kbd>?</kbd>
               </button>
             </div>
           )}
         </div>
 
-        <button className="icon-btn hide-mobile" onClick={downloadCode} title="Download current file">
-          <Download size={16} />
+        <button className="icon-btn" onClick={onToggleSidebar} title="Toggle sidebar (Ctrl+B)" aria-pressed={sidebarOpen}>
+          {sidebarOpen ? <PanelRightClose size={18} /> : <PanelRightOpen size={18} />}
         </button>
-
-        <button className={`icon-btn ${sidebarOpen ? 'active' : ''}`} onClick={onToggleSidebar} title="Toggle sidebar (Ctrl+B)" aria-pressed={sidebarOpen}>
-          {sidebarOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
+        <button className="icon-btn" onClick={handleLeave} title="Leave room">
+          <LogOut size={18} />
         </button>
-
-        <button
-          className="btn btn-primary"
-          onClick={copyInviteLink}
-          style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem', height: 30 }}
-          title="Copy invite link"
-        >
-          {copiedLink ? <Check size={14} /> : <Share2 size={14} />}
-          <span className="hide-mobile">{copiedLink ? 'Copied' : 'Invite'}</span>
-        </button>
-
-        <button className="icon-btn" onClick={handleLeave} title="Leave room" style={{ color: '#fca5a5' }}>
-          <LogOut size={16} />
+        <button className="btn small primary" onClick={copyInviteLink} title="Copy invite link">
+          {copiedLink ? <Check size={14} /> : <Copy size={14} />}
+          {copiedLink ? 'Copied' : 'Invite'}
         </button>
       </div>
     </header>
