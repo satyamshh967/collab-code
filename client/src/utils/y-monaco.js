@@ -270,6 +270,15 @@ export class MonacoBinding {
       } finally {
         this._isApplyingRemote = false;
       }
+      // Rooms saved before line endings were fixed can still hold \r\n
+      if (event.delta.some((op) => typeof op.insert === 'string' && op.insert.includes('\r\n'))) {
+        const text = ytext.toString();
+        this.doc.transact(() => {
+          for (let i = text.lastIndexOf('\r\n'); i !== -1; i = i > 0 ? text.lastIndexOf('\r\n', i - 1) : -1) {
+            ytext.delete(i, 1);
+          }
+        }, this);
+      }
       this._rerenderDecorations();
     };
     ytext.observe(this._ytextObserver);
@@ -279,6 +288,9 @@ export class MonacoBinding {
     if (monacoModel.getValue() !== ytextValue) {
       monacoModel.setValue(ytextValue);
     }
+    // Yjs and Monaco share character offsets, and Monaco defaults to \r\n on Windows.
+    // Without one line ending everywhere, Windows and Mac users' text drifts apart.
+    monacoModel.setEOL(0); // EndOfLineSequence.LF
 
     // Capture local typing into Yjs CRDT
     this._monacoChangeHandler = monacoModel.onDidChangeContent((event) => {
